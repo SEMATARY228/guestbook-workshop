@@ -9,8 +9,7 @@ from config import settings
 
 
 def connect():
-    database_url = settings.database_url
-    return psycopg.connect(database_url)
+    return psycopg.connect(settings.database_url)
 
 
 @asynccontextmanager
@@ -20,6 +19,8 @@ async def lifespan(app: FastAPI):
             "CREATE TABLE IF NOT EXISTS messages ("
             "id SERIAL PRIMARY KEY, author TEXT, text TEXT)"
         )
+        # expand: только добавляем nullable-колонку, ничего не удаляем
+        conn.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS email TEXT")
     yield
 
 
@@ -29,17 +30,12 @@ app = FastAPI(lifespan=lifespan)
 class Message(BaseModel):
     author: str
     text: str
-
-
-@app.get("/version")
-def version():
-    return {"version": os.getenv("APP_VERSION", "dev")}
+    email: str | None = None
 
 
 @app.get("/")
 def index():
-    greeting = settings.greeting
-    return {"message": greeting}
+    return {"message": settings.greeting}
 
 
 @app.get("/health")
@@ -47,20 +43,25 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/version")
+def version():
+    return {"version": os.getenv("APP_VERSION", "dev")}
+
+
 @app.get("/messages")
 def list_messages():
     with connect() as conn:
         rows = conn.execute(
-            "SELECT author, text FROM messages ORDER BY id DESC"
+            "SELECT author, text, email FROM messages ORDER BY id DESC"
         ).fetchall()
-    return [{"author": author, "text": text} for author, text in rows]
+    return [{"author": a, "text": t, "email": e} for a, t, e in rows]
 
 
 @app.post("/messages")
 def add_message(message: Message):
     with connect() as conn:
         conn.execute(
-            "INSERT INTO messages (author, text) VALUES (%s, %s)",
-            (message.author, message.text),
+            "INSERT INTO messages (author, text, email) VALUES (%s, %s, %s)",
+            (message.author, message.text, message.email),
         )
     return {"ok": True}
