@@ -1,12 +1,11 @@
+import os
 from contextlib import asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI
-from dotenv import load_dotenv
 from pydantic import BaseModel
-from config import settings
 
-load_dotenv()
+from config import settings
 
 
 def connect():
@@ -30,6 +29,11 @@ app = FastAPI(lifespan=lifespan)
 class Message(BaseModel):
     author: str
     text: str
+
+
+@app.get("/version")
+def version():
+    return {"version": os.getenv("APP_VERSION", "dev")}
 
 
 @app.get("/")

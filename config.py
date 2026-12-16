@@ -8,4 +8,5 @@ class Settings(BaseSettings):
     greeting: str
     database_url: str
 
+
 settings = Settings()
