@@ -1,6 +1,7 @@
 services:
   app:
     build: .
+    image: ghcr.io/sematary228/guestbook-workshop:${APP_VERSION:-latest}
     ports:
       - "8000:8000"
     environment:
